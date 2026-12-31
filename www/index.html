@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>رفيق المسلم</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#12302b;--mut:#5d7570;--main:#0f5c55;--gold:#b58a2a;--line:#d3e0dc;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1f1c;--card:#152b27;--ink:#e7f1ee;--mut:#93aca6;--main:#57b8a9;--gold:#dcb65c;--line:#27443e;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 Tajawal,sans-serif;padding:env(safe-area-inset-top) 16px 90px}
+h1{color:var(--main);font-size:24px}
+button,select,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.q{font-family:'Amiri Quran',serif;font-size:26px;line-height:2.4;text-align:justify}
+.q b{color:var(--gold);font:15px Tajawal}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;padding:14px 2px}
+nav .on{color:var(--main);font-weight:700;box-shadow:inset 0 3px var(--gold)}
+audio{width:100%}
+#needle{font-size:90px;text-align:center;color:var(--gold);transition:transform .2s}
+.mut{color:var(--mut)}
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<main id="view"></main>
+<nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s), view=$('#view');
+const get=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return (await r.json()).data};
+const fail=()=>view.innerHTML='<p>تعذر التحميل. تأكد من الإنترنت وافتح القسم مرة تانية.</p>';
+let tab=0, surahs;
+
+async function quran(){
+  view.innerHTML='جاري التحميل…';
+  try{surahs=surahs||await get('https://api.alquran.cloud/v1/surah')}catch{return fail()}
+  if(tab!==0)return;
+  view.innerHTML=surahs.map(s=>`<div class="row" data-n="${s.number}"><span>${s.number}. ${s.name}</span><span class="mut">${s.numberOfAyahs} آية</span></div>`).join('');
+  view.querySelectorAll('.row').forEach(r=>r.onclick=()=>surah(+r.dataset.n));
+}
+async function surah(n){
+  view.innerHTML='جاري التحميل…';
+  try{
+    const d=await get(`https://api.alquran.cloud/v1/surah/${n}/quran-uthmani`);
+    if(tab!==0)return;
+    view.innerHTML=`<button id="back">رجوع للسور</button><h2>${d.name}</h2>
+    <audio controls src="https://server8.mp3quran.net/afs/${String(n).padStart(3,'0')}.mp3"></audio>
+    <p class="q">${d.ayahs.map(a=>`${a.text} <b>﴿${a.numberInSurah}﴾</b>`).join(' ')}</p>`;
+    $('#back').onclick=quran; scrollTo(0,0);
+  }catch{fail()}
+}
+
+function azkar(evening){
+  const t=evening?'أمسينا وأمسى':'أصبحنا وأصبح';
+  const list=[
+    [`${t} الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير`,1],
+    [evening?'اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير':'اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور',1],
+    ['اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي، وأبوء بذنبي فاغفر لي فإنه لا يغفر الذنوب إلا أنت',1],
+    ['بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم',3],
+    ['رضيت بالله ربا، وبالإسلام دينا، وبمحمد صلى الله عليه وسلم نبيا',3],
+    ['سبحان الله وبحمده',100]];
+  if(evening)list.push(['أعوذ بكلمات الله التامات من شر ما خلق',3]);
+  view.innerHTML=`<button id="m">الصباح</button> <button id="e">المساء</button>`+list.map(([x,c])=>`<div class="row"><span>${x}</span><button class="c">${c}</button></div>`).join('');
+  $('#m').onclick=()=>azkar(false); $('#e').onclick=()=>azkar(true);
+  view.querySelectorAll('.c').forEach(b=>b.onclick=()=>{const v=+b.textContent;if(v>0)b.textContent=v-1||'✓'});
+}
+
+const names={Fajr:'الفجر',Dhuhr:'الظهر',Asr:'العصر',Maghrib:'المغرب',Isha:'العشاء'};
+let timers=[];
+function locate(cb){
+  view.innerHTML='اسمح بالوصول للموقع…';
+  navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>cb(p.coords),()=>view.innerHTML='فعّل إذن الموقع من إعدادات المتصفح وافتح القسم تاني.'):fail();
+}
+function notify(msg){
+  if(window.Notification&&Notification.permission==='granted'){try{new Notification(msg);return}catch{}}
+  alert(msg);
+}
+function prayers(){
+  locate(async c=>{
+    try{
+      const d=await get(`https://api.aladhan.com/v1/timings?latitude=${c.latitude}&longitude=${c.longitude}&method=5`);
+      if(tab!==2)return;
+      view.innerHTML=Object.keys(names).map(k=>`<div class="row"><span>${names[k]}</span><b>${d.timings[k]}</b></div>`).join('')+
+      `<p><button id="on">فعّل تنبيه الأذان</button></p><p>تذكير بالاستغفار والصلاة على النبي كل
+      <select id="every"><option value="0">إيقاف</option><option value="15">15 دقيقة</option><option value="30">30 دقيقة</option><option value="60">ساعة</option></select></p>
+      <p class="mut">في النسخة التجريبية التنبيهات بتشتغل والصفحة مفتوحة بس.</p>`;
+      $('#on').onclick=()=>{
+        window.Notification&&Notification.requestPermission();
+        timers.forEach(clearTimeout);
+        timers=Object.keys(names).map(k=>{const [h,m]=d.timings[k].split(':'),at=new Date();at.setHours(h,m,0,0);
+          return at>Date.now()?setTimeout(()=>notify('حان وقت أذان '+names[k]),at-Date.now()):0});
+        $('#on').textContent='تم تفعيل تنبيهات النهارده';
+      };
+      $('#every').value=window.every||0;
+      $('#every').onchange=e=>{window.every=+e.target.value;clearInterval(window.zk);window.Notification&&Notification.requestPermission();
+        if(window.every)window.zk=setInterval(()=>notify('أستغفر الله • اللهم صل وسلم على نبينا محمد'),window.every*60000)};
+      if(window.Capacitor?.isNativePlatform())native(c);
+    }catch{fail()}
+  });
+}
+
+function qibla(){
+  locate(c=>{
+    if(tab!==3)return;
+    const r=Math.PI/180,la=c.latitude*r,k=21.4225*r,dl=(39.8262-c.longitude)*r;
+    const b=(Math.atan2(Math.sin(dl),Math.cos(la)*Math.tan(k)-Math.sin(la)*Math.cos(dl))/r+360)%360;
+    view.innerHTML=`<p>القبلة على زاوية <b>${Math.round(b)}°</b> من الشمال مع عقارب الساعة.</p><div id="needle">⬆</div><p><button id="go">شغّل البوصلة</button></p><p class="mut" id="hint">امسك الموبايل مستوي وبعيد عن المعادن.</p>`;
+    const turn=e=>{const h=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?360-e.alpha:null),n=$('#needle');if(h!=null&&n){n.style.transform=`rotate(${b-h}deg)`;$('#hint').textContent='السهم بيشاور على القبلة.'}};
+    $('#go').onclick=async()=>{
+      try{if(window.DeviceOrientationEvent?.requestPermission)await DeviceOrientationEvent.requestPermission()}catch{}
+      addEventListener('deviceorientationabsolute',turn); addEventListener('deviceorientation',turn);
+    };
+  });
+}
+
+
+async function native(c){
+  const L=Capacitor.Plugins.LocalNotifications;
+  const ready=async()=>(await L.requestPermissions()).display==='granted';
+  const clear=async(a,b)=>{const n=(await L.getPending()).notifications.filter(x=>x.id>=a&&x.id<b);if(n.length)await L.cancel({notifications:n.map(x=>({id:x.id}))})};
+  const item=(id,body,at)=>({id,title:'رفيق المسلم',body,schedule:{at,allowWhileIdle:true}});
+  $('.mut').textContent='افتح الأبلكيشن كل يومين على الأقل عشان التنبيهات تتجدد.';
+  $('#on').onclick=async()=>{try{
+    if(!await ready())return;
+    const list=[];
+    for(let i=0;i<7;i++){
+      const day=new Date();day.setDate(day.getDate()+i);
+      const t=(await get(`https://api.aladhan.com/v1/timings/${day.getDate()}-${day.getMonth()+1}-${day.getFullYear()}?latitude=${c.latitude}&longitude=${c.longitude}&method=5`)).timings;
+      Object.keys(names).forEach((k,j)=>{const [h,m]=t[k].split(':'),at=new Date(day);at.setHours(h,m,0,0);if(at>Date.now())list.push(item(100+i*10+j,'حان وقت أذان '+names[k],at))});
+    }
+    if((await fetch('adhan.ogg').then(r=>r.ok).catch(()=>false))){
+      await L.createChannel({id:'adhan2',name:'الأذان',sound:'adhan.ogg',importance:5});list.forEach(x=>x.channelId='adhan2');}
+    await clear(100,1000);await L.schedule({notifications:list});$('#on').textContent='تم تفعيل تنبيهات أسبوع';
+  }catch{$('#on').textContent='حصلت مشكلة، حاول تاني'}};
+  const zikr=async min=>{
+    if(!await ready())return;
+    await clear(1000,2000);if(!min)return;
+    const list=[];
+    for(let d=0;d<3;d++)for(let t=8*60;t<=22*60;t+=min){const at=new Date();at.setDate(at.getDate()+d);at.setHours(0,t,0,0);if(at>Date.now())list.push(item(1000+list.length,'أستغفر الله • اللهم صل وسلم على نبينا محمد',at))}
+    await L.schedule({notifications:list});
+  };
+  const sel=$('#every');sel.value=localStorage.getItem('every')||0;
+  sel.onchange=()=>{localStorage.setItem('every',sel.value);zikr(+sel.value)};
+  if(+sel.value)zikr(+sel.value);
+}
+
+const tabs=[['القرآن',quran],['الأذكار',()=>azkar(new Date().getHours()>=15)],['الأذان',prayers],['القبلة',qibla]];
+function open_(i){tab=i;$('#title').textContent=tabs[i][0];[...$('#nav').children].forEach((b,j)=>b.className=i===j?'on':'');tabs[i][1]()}
+tabs.forEach(([n],i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>open_(i);$('#nav').append(b)});
+</script>
+<script src="extra.js"></script>
+</body>
+</html>
